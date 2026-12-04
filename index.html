@@ -1073,5 +1073,28 @@
       });
     })();
   </script>
+  <script>
+const WORKER_URL = "https://green-paper-8d2c.mgyyvg8gw6.workers.dev";
+
+async function aggiornaPrezzoXAU() {
+  try {
+    const res = await fetch(WORKER_URL, { cache: "no-store" });
+    const data = await res.json();
+    if (!data || typeof data.price !== "number" || Number.isNaN(data.price)) return;
+
+    const prezzoFormattato = data.price.toFixed(2);
+    const box = document.getElementById("xau-price");
+    if (box) {
+      box.textContent = prezzoFormattato;
+    }
+  } catch (e) {
+    console.error("Errore lettura prezzo:", e);
+  }
+}
+
+aggiornaPrezzoXAU();
+setInterval(aggiornaPrezzoXAU, 15000);
+</script>
+
 </body>
 </html>

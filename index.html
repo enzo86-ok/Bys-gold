@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+ <!DOCTYPE html>
 <html lang="it" class="dark">
 <head>
   <meta charset="UTF-8" />
@@ -58,7 +58,6 @@
       animation: pulseSoft 1.8s infinite ease-in-out;
     }
 
-    /* Modalità grafico espanso */
     body.is-expanded .hide-when-expanded {
       display: none !important;
     }
@@ -85,7 +84,7 @@
 
   <div class="app-container max-w-md md:max-w-3xl mx-auto px-3.5 pt-3 pb-6">
 
-    <!-- Header Personale: BYS GOLD + Badge GOLD + Accesso personale · senza scadenza + Espandi grafico -->
+    <!-- Header Personale -->
     <header class="flex items-start justify-between gap-2.5 mb-3 px-0.5">
       <div>
         <div class="flex items-center gap-2">
@@ -110,18 +109,18 @@
     <!-- Card Terminale XAUUSD -->
     <main class="terminal-card rounded-2xl bg-[#0f1722] border border-[#1d2c3d] p-3.5 shadow-2xl">
 
-      <!-- Intestazione Asset + Struttura HH/HL/LH/LL & OB -->
+      <!-- Intestazione Asset -->
       <div class="flex items-baseline justify-between gap-2 mb-2.5">
         <div class="flex items-baseline gap-2 flex-wrap">
           <h1 class="text-[19px] font-bold tracking-tight text-white">XAUUSD</h1>
           <span class="text-[12.5px] text-[#8ca1b7]">Oro / Dollaro · Scalping 1m</span>
         </div>
         <span id="structureBadge" class="text-[10.5px] text-[#9ab0c6] mono px-2 py-0.5 rounded bg-[#14202e] border border-[#223449]">
-          STRUTTURA: --
+          LIVE XAUUSD
         </span>
       </div>
 
-      <!-- Barra Strumenti: Selettore Timeframe M1..H1 + Ricarica + Centra zone -->
+      <!-- Barra Strumenti -->
       <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
         <div id="tfGroup" class="flex items-center gap-1 overflow-x-auto no-scrollbar">
           <button type="button" data-tf="M1" class="tf-btn px-2.5 py-1.5 rounded-lg text-[12.5px] font-semibold border transition">M1</button>
@@ -143,23 +142,23 @@
         </div>
       </div>
 
-      <!-- Nota Operativa Sintetica -->
+      <!-- Nota Operativa Essenziale -->
       <div class="mb-2.5 rounded-xl bg-[#131d2b]/85 border border-[#1d2c3e] px-3 py-2 text-[11.5px] leading-relaxed text-[#a6bacf]">
         <div class="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-          <span>Zone su <strong class="text-white">Swing HH/HL/LH/LL</strong>, <strong class="text-[#e7b848]">Order Block</strong> &amp; <strong class="text-sky-300">Pullback</strong></span>
+          <span>Zone su <strong class="text-white">Resistenza</strong> &amp; <strong class="text-white">Supporto</strong></span>
           <span class="text-[#566b82]">·</span>
           <span><strong class="text-amber-300">CONTATTO · non confermato</strong> in zona</span>
           <span class="text-[#566b82]">·</span>
-          <span>freccia + solo <strong class="text-white">ENTRY</strong> a chiusura candela</span>
+          <span>freccia + <strong class="text-white">ENTRY</strong> a chiusura candela</span>
         </div>
         <div class="mt-0.5 text-[11px] text-[#7c91a7]">
-          Tocca o passa sul grafico per leggere il prezzo preciso · Gestione SL/TP manuale (nessuna linea SL/TP sul grafico).
+          Tocca o passa sul grafico per leggere il prezzo preciso.
         </div>
       </div>
 
       <!-- Stato sintetico ultimo ENTRY confermato -->
       <div class="flex items-center justify-between text-[11px] text-[#7f94aa] border-t border-[#182534] pt-2 pb-1.5">
-        <span id="zoneDriverSummary">OB + HH/LL/LH/LL + Pullback</span>
+        <span id="zoneDriverSummary">Resistenza &amp; Supporto</span>
         <span id="entryPill" class="mono px-2 py-0.5 rounded bg-[#152130] text-[#9eb2c7] border border-[#23354a]">
           ENTRY: in attesa chiusura
         </span>
@@ -169,7 +168,6 @@
       <div id="canvasBox" class="canvas-box relative w-full h-[390px] md:h-[440px] rounded-xl overflow-hidden bg-[#101724] border border-[#182534] touch-none">
         <canvas id="chartCanvas" class="block w-full h-full"></canvas>
 
-        <!-- Tooltip lettura precisa al tocco / hover -->
         <div id="priceTooltip"
           class="hidden pointer-events-none absolute top-2.5 left-2.5 z-20 rounded-lg bg-[#0c131d]/95 border border-[#2b3f57] px-2.5 py-1.5 text-[11px] shadow-xl">
           <div class="flex items-center gap-2 mono">
@@ -198,7 +196,7 @@
 
     <!-- Footer discreto -->
     <footer class="hide-when-expanded mt-2.5 px-1 flex items-center justify-between text-[11px] text-[#6d8298]">
-      <span class="font-semibold tracking-wider uppercase">BYS GOLD · XAUUSD 1M</span>
+      <span class="font-semibold tracking-wider uppercase">BYS GOLD · XAUUSD</span>
       <span id="footerStatus" class="mono">Chiusura candela attiva</span>
     </footer>
   </div>
@@ -216,12 +214,8 @@
       const state = {
         tf: 'M1',
         candles: [],
-        swings: [],
-        orderBlocks: [],
-        structureLabel: 'HH/HL',
         zones: {
           resistance: null,
-          pullback: null,
           support: null
         },
         confirmedEntry: null,
@@ -306,170 +300,50 @@
 
         state.candles = arr;
         state.confirmedEntry = null;
-        analyzeMarketStructureAndZones();
+        updateSimpleZones();
         evaluateHistoryCloses();
         updateBottomBar();
       }
 
-      function detectSwingsAndStructure(candles) {
-        const swings = [];
-        const look = 2;
-
-        for (let i = look; i < candles.length - look; i++) {
-          let isSwingHigh = true;
-          let isSwingLow = true;
-
-          for (let k = -look; k <= look; k++) {
-            if (k === 0) continue;
-            if (candles[i].high <= candles[i + k].high) isSwingHigh = false;
-            if (candles[i].low >= candles[i + k].low) isSwingLow = false;
-          }
-
-          if (isSwingHigh) {
-            const prevHigh = [...swings].reverse().find(s => s.type === 'H');
-            const label = !prevHigh ? 'HH' : (candles[i].high >= prevHigh.price ? 'HH' : 'LH');
-            swings.push({ index: i, type: 'H', label, price: candles[i].high });
-          }
-
-          if (isSwingLow) {
-            const prevLow = [...swings].reverse().find(s => s.type === 'L');
-            const label = !prevLow ? 'HL' : (candles[i].low >= prevLow.price ? 'HL' : 'LL');
-            swings.push({ index: i, type: 'L', label, price: candles[i].low });
-          }
-        }
-
-        const lastTwoSwings = swings.slice(-2);
-        const structText = lastTwoSwings.length
-          ? lastTwoSwings.map(s => s.label).join(' / ')
-          : 'HH / HL';
-
-        return { swings, structText };
-      }
-
-      function detectOrderBlocks(candles, cfg) {
-        const obs = [];
-        const impulseMin = cfg.vol * 0.95;
-
-        for (let i = 1; i < candles.length - 2; i++) {
-          const prev = candles[i];
-          const c1 = candles[i + 1];
-          const c2 = candles[i + 2];
-
-          const isBearPrev = prev.close < prev.open;
-          const bullImpulse = (c1.close > c1.open && (c1.close - prev.open) >= impulseMin) ||
-                              (c2.close > c2.open && (c2.close - prev.open) >= impulseMin * 1.1);
-          const breaksHigh = Math.max(c1.high, c2.high) > prev.high;
-
-          if (isBearPrev && bullImpulse && breaksHigh) {
-            const obLow = Math.min(prev.open, prev.close, prev.low + (prev.close - prev.low) * 0.25);
-            const obHigh = Math.max(prev.open, prev.close);
-            obs.push({
-              type: 'BULL_OB',
-              low: Number(Math.min(obLow, obHigh - 0.14).toFixed(2)),
-              high: Number(Math.max(obHigh, obLow + 0.14).toFixed(2)),
-              index: i
-            });
-          }
-
-          const isBullPrev = prev.close > prev.open;
-          const bearImpulse = (c1.close < c1.open && (prev.open - c1.close) >= impulseMin) ||
-                              (c2.close < c2.open && (prev.open - c2.close) >= impulseMin * 1.1);
-          const breaksLow = Math.min(c1.low, c2.low) < prev.low;
-
-          if (isBullPrev && bearImpulse && breaksLow) {
-            const obLow = Math.min(prev.open, prev.close);
-            const obHigh = Math.max(prev.open, prev.close, prev.high - (prev.high - prev.close) * 0.25);
-            obs.push({
-              type: 'BEAR_OB',
-              low: Number(Math.min(obLow, obHigh - 0.14).toFixed(2)),
-              high: Number(Math.max(obHigh, obLow + 0.14).toFixed(2)),
-              index: i
-            });
-          }
-        }
-
-        return obs;
-      }
-
-      function analyzeMarketStructureAndZones() {
+      function updateSimpleZones() {
         const tf = state.tf;
         const cfg = TF_CONFIG[tf];
         const candles = state.candles;
         if (!candles.length) return;
 
         const currentPrice = candles[candles.length - 1].close;
-        const { swings, structText } = detectSwingsAndStructure(candles);
-        const orderBlocks = detectOrderBlocks(candles, cfg);
-
-        state.swings = swings;
-        state.orderBlocks = orderBlocks;
-        state.structureLabel = structText;
-
-        const swingHighs = swings.filter(s => s.type === 'H').map(s => s.price);
-        const swingLows = swings.filter(s => s.type === 'L').map(s => s.price);
-        const bearOBs = orderBlocks.filter(ob => ob.type === 'BEAR_OB');
-        const bullOBs = orderBlocks.filter(ob => ob.type === 'BULL_OB');
-
+        const recent = candles.slice(-20);
+        const recentHigh = Math.max(...recent.map(c => c.high));
+        const recentLow = Math.min(...recent.map(c => c.low));
         const half = cfg.zoneHeight / 2;
 
-        const aboveBearOB = [...bearOBs].reverse().find(ob => ob.low > currentPrice + cfg.zoneHeight * 0.6);
-        const aboveSwingH = [...swingHighs].reverse().find(h => h > currentPrice + cfg.zoneHeight * 0.8);
-        const resAnchor = aboveBearOB
-          ? (aboveBearOB.low + aboveBearOB.high) / 2
-          : (aboveSwingH || currentPrice + cfg.zoneHeight * 1.65);
+        const resAnchor = recentHigh > currentPrice + cfg.zoneHeight * 0.5
+          ? recentHigh
+          : currentPrice + cfg.zoneHeight * 1.6;
 
-        const resLow = Number((resAnchor - half).toFixed(2));
-        const resHigh = Number((resAnchor + half).toFixed(2));
-        const resSource = aboveBearOB ? 'BEAR OB + LH/HH' : 'SWING HH/LH';
-
-        const belowBullOB = [...bullOBs].reverse().find(ob => ob.high < currentPrice - cfg.zoneHeight * 0.25);
-        const belowSwingL = [...swingLows].reverse().find(l => l < currentPrice - cfg.zoneHeight * 0.25);
-        const supAnchor = belowBullOB
-          ? (belowBullOB.low + belowBullOB.high) / 2
-          : (belowSwingL || currentPrice - cfg.zoneHeight * 0.85);
-
-        const supLow = Number((supAnchor - half).toFixed(2));
-        const supHigh = Number((supAnchor + half).toFixed(2));
-        const supSource = belowBullOB ? 'BULL OB + HL/LL' : 'SWING HL/LL';
-
-        const midBand = (resLow + supHigh) / 2;
-        const isBearBias = currentPrice <= midBand;
-        const pbCenter = isBearBias
-          ? currentPrice + (resLow - currentPrice) * 0.45
-          : currentPrice - (currentPrice - supHigh) * 0.42;
-
-        const pbLow = Number((pbCenter - half * 0.82).toFixed(2));
-        const pbHigh = Number((pbCenter + half * 0.82).toFixed(2));
+        const supAnchor = recentLow < currentPrice - cfg.zoneHeight * 0.5
+          ? recentLow
+          : currentPrice - cfg.zoneHeight * 1.2;
 
         state.zones = {
           resistance: {
             kind: 'RESISTANCE',
             side: 'SELL',
-            title: `SELL? RESISTENZA ${tf}`,
-            low: resLow,
-            high: resHigh,
-            source: resSource
-          },
-          pullback: {
-            kind: 'PULLBACK',
-            side: isBearBias ? 'SELL' : 'BUY',
-            title: `${isBearBias ? 'SELL?' : 'BUY?'} PULLBACK ${tf}`,
-            low: pbLow,
-            high: pbHigh,
-            source: isBearBias ? 'RITEST SELL' : 'RITEST BUY'
+            title: `RESISTENZA ${tf}`,
+            low: Number((resAnchor - half).toFixed(2)),
+            high: Number((resAnchor + half).toFixed(2))
           },
           support: {
             kind: 'SUPPORT',
             side: 'BUY',
-            title: `BUY? SUPPORTO ${tf}`,
-            low: supLow,
-            high: supHigh,
-            source: supSource
+            title: `SUPPORTO ${tf}`,
+            low: Number((supAnchor - half).toFixed(2)),
+            high: Number((supAnchor + half).toFixed(2))
           }
         };
 
-        structureBadge.textContent = `STRUTTURA: ${structText} · OB ${orderBlocks.length}`;
-        zoneDriverSummary.textContent = `${resSource} · ${supSource} · Pullback`;
+        structureBadge.textContent = `PREZZO ${fmt2(currentPrice)}`;
+        zoneDriverSummary.textContent = `Resistenza ${fmt2(state.zones.resistance.low)}–${fmt2(state.zones.resistance.high)} · Supporto ${fmt2(state.zones.support.low)}–${fmt2(state.zones.support.high)}`;
       }
 
       function getZoneStatus(zone, price) {
@@ -483,13 +357,10 @@
 
       function hasClearRoom(direction, price) {
         const cfg = TF_CONFIG[state.tf];
-        const { resistance, pullback, support } = state.zones;
+        const { resistance, support } = state.zones;
 
         if (direction === 'BUY') {
           if (resistance && resistance.low > price && (resistance.low - price) < cfg.minRoomUsd) {
-            return false;
-          }
-          if (pullback && pullback.side === 'SELL' && pullback.low > price && (pullback.low - price) < cfg.minRoomUsd * 0.6) {
             return false;
           }
           return true;
@@ -497,42 +368,25 @@
           if (support && support.high < price && (price - support.high) < cfg.minRoomUsd) {
             return false;
           }
-          if (pullback && pullback.side === 'BUY' && pullback.high < price && (price - pullback.high) < cfg.minRoomUsd * 0.6) {
-            return false;
-          }
           return true;
         }
       }
 
-      function checkCandleConfirmation(candle, prevCandle, idx) {
+      function checkCandleConfirmation(candle, prevCandle) {
         const body = Math.abs(candle.close - candle.open);
         const fullRange = Math.max(candle.high - candle.low, 0.04);
-        const decisiveBody = body >= fullRange * 0.45;
-        if (!decisiveBody) return null;
+        if (body < fullRange * 0.45) return null;
 
-        const { resistance, pullback, support } = state.zones;
-        const lookSlice = state.candles.slice(Math.max(0, idx - 8), idx + 1);
-        const recentTop = Math.max(...lookSlice.map(c => c.high));
-        const recentBot = Math.min(...lookSlice.map(c => c.low));
+        const { resistance, support } = state.zones;
 
         const touchResistance = resistance && candle.high >= resistance.low - 0.14 && candle.close < resistance.low;
-        const touchSellPullback = pullback && pullback.side === 'SELL' && candle.high >= pullback.low - 0.12 && candle.close < pullback.low;
-        const bearSwingBreak = candle.high >= recentTop - 0.35 && candle.close < prevCandle.low;
-
-        if (candle.close < candle.open && (touchResistance || touchSellPullback || bearSwingBreak)) {
-          if (hasClearRoom('SELL', candle.close)) {
-            return 'SELL';
-          }
+        if (candle.close < candle.open && touchResistance && hasClearRoom('SELL', candle.close)) {
+          return 'SELL';
         }
 
         const touchSupport = support && candle.low <= support.high + 0.14 && candle.close > support.high;
-        const touchBuyPullback = pullback && pullback.side === 'BUY' && candle.low <= pullback.high + 0.12 && candle.close > pullback.high;
-        const bullSwingReclaim = candle.low <= recentBot + 0.35 && candle.close > prevCandle.high;
-
-        if (candle.close > candle.open && (touchSupport || touchBuyPullback || bullSwingReclaim)) {
-          if (hasClearRoom('BUY', candle.close)) {
-            return 'BUY';
-          }
+        if (candle.close > candle.open && touchSupport && hasClearRoom('BUY', candle.close)) {
+          return 'BUY';
         }
 
         return null;
@@ -541,7 +395,7 @@
       function evaluateHistoryCloses() {
         const candles = state.candles;
         for (let i = 2; i < candles.length - 1; i++) {
-          const sig = checkCandleConfirmation(candles[i], candles[i - 1], i);
+          const sig = checkCandleConfirmation(candles[i], candles[i - 1]);
           if (sig) {
             candles[i].signal = sig;
             state.confirmedEntry = {
@@ -592,7 +446,7 @@
 
           let nextPrice;
           if (Number.isFinite(state.lastExternalPrice)) {
-            const jitter = (Math.random() - 0.5) * 0.08;
+            const jitter = (Math.random() - 0.5) * 0.06;
             nextPrice = Number((state.lastExternalPrice + jitter).toFixed(2));
           } else {
             const delta = (Math.random() - 0.49) * cfg.vol * 0.28;
@@ -608,7 +462,7 @@
           if (state.tickCount >= cfg.ticksPerClose) {
             state.tickCount = 0;
             const prev = candles.length > 1 ? candles[candles.length - 2] : liveCandle;
-            const sig = checkCandleConfirmation(liveCandle, prev, candles.length - 1);
+            const sig = checkCandleConfirmation(liveCandle, prev);
             if (sig) {
               liveCandle.signal = sig;
               state.confirmedEntry = {
@@ -632,7 +486,7 @@
             });
 
             if (candles.length > 56) candles.shift();
-            analyzeMarketStructureAndZones();
+            updateSimpleZones();
           }
 
           updateBottomBar();
@@ -715,30 +569,18 @@
           ctx.fillText(fmt2(lvl), padL + plotW + 6, y);
         }
 
-        const { resistance, pullback, support } = state.zones;
+        const { resistance, support } = state.zones;
         const bandLeft = padL + plotW * 0.35;
         const bandRight = padL + plotW * 0.67;
 
         renderZoneBand(resistance, '#ef4444', 'rgba(239, 68, 68, 0.11)', bandLeft, bandRight, priceToY, currentPrice);
-        if (pullback) {
-          renderZoneBand(
-            pullback,
-            pullback.side === 'SELL' ? '#ef4444' : '#16b981',
-            pullback.side === 'SELL' ? 'rgba(239, 68, 68, 0.09)' : 'rgba(22, 185, 129, 0.09)',
-            bandLeft + 10,
-            bandRight,
-            priceToY,
-            currentPrice
-          );
-        }
-        renderZoneBand(support, '#16b981', 'rgba(22, 185, 129, 0.11)', padL + plotW * 0.23, bandRight, priceToY, currentPrice);
+        renderZoneBand(support, '#16b981', 'rgba(22, 185, 129, 0.11)', bandLeft, bandRight, priceToY, currentPrice);
 
         const candlesAreaW = plotW * 0.64;
         const stepW = candlesAreaW / visibleCount;
         const bodyW = Math.max(3, Math.min(8, stepW * 0.62));
 
         visibleCandles.forEach((c, idx) => {
-          const absIdx = startIdx + idx;
           const cx = padL + idx * stepW + stepW * 0.5;
           const isBull = c.close >= c.open;
           const color = isBull ? '#16b981' : '#ef4444';
@@ -757,20 +599,6 @@
 
           ctx.fillStyle = color;
           ctx.fillRect(cx - bodyW / 2, Math.min(yOpen, yClose), bodyW, Math.max(1.8, Math.abs(yClose - yOpen)));
-
-          const sw = state.swings.find(s => s.index === absIdx);
-          if (sw) {
-            ctx.font = '700 8px "JetBrains Mono", monospace';
-            ctx.textAlign = 'center';
-            ctx.textBaseline = 'middle';
-            if (sw.type === 'H') {
-              ctx.fillStyle = sw.label === 'HH' ? '#fda4af' : '#cbd5e1';
-              ctx.fillText(sw.label, cx, yHigh - 7);
-            } else {
-              ctx.fillStyle = sw.label === 'HL' ? '#6ee7b7' : '#cbd5e1';
-              ctx.fillText(sw.label, cx, yLow + 7);
-            }
-          }
 
           if (c.signal === 'BUY') {
             renderSignalArrow(cx, yLow + 15, 'BUY');
@@ -895,14 +723,6 @@
         ctx.stroke();
         ctx.restore();
 
-        ctx.strokeStyle = strokeCol;
-        ctx.lineWidth = 1.2;
-        ctx.beginPath();
-        ctx.moveTo(x2 - 12, midY + 3);
-        ctx.lineTo(x2 - 2, midY - 3);
-        ctx.lineTo(x2 + 4, midY - 3);
-        ctx.stroke();
-
         const tx = x2 + 7;
         const status = getZoneStatus(zone, livePrice);
 
@@ -911,7 +731,7 @@
 
         ctx.fillStyle = strokeCol;
         ctx.font = '700 9.5px "Inter", sans-serif';
-        ctx.fillText(zone.title, tx, midY - 11);
+        ctx.fillText(zone.title, tx, midY - 10);
 
         ctx.fillStyle = strokeCol;
         ctx.font = '700 10.5px "JetBrains Mono", monospace';
@@ -1024,7 +844,7 @@
 
       document.getElementById('centerBtn').addEventListener('click', () => {
         state.zoomPad = 0;
-        analyzeMarketStructureAndZones();
+        updateSimpleZones();
         drawChart();
       });
 
@@ -1046,7 +866,6 @@
         else if (simInterval) clearInterval(simInterval);
       });
 
-      // Listener registrato una sola volta fuori da drawChart()
       window.addEventListener('bysSetChartPrice', (e) => {
         const nextPrice = Number(e.detail);
         if (!Number.isFinite(nextPrice)) return;
@@ -1067,7 +886,7 @@
           if (liveCandle.close < liveCandle.low) liveCandle.low = liveCandle.close;
         }
 
-        analyzeMarketStructureAndZones();
+        updateSimpleZones();
         updateBottomBar();
         drawChart();
       });

@@ -1,4 +1,4 @@
- <!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="it" class="dark">
 <head>
   <meta charset="UTF-8" />
@@ -84,7 +84,6 @@
 
   <div class="app-container max-w-md md:max-w-3xl mx-auto px-3.5 pt-3 pb-6">
 
-    <!-- Header Personale -->
     <header class="flex items-start justify-between gap-2.5 mb-3 px-0.5">
       <div>
         <div class="flex items-center gap-2">
@@ -106,10 +105,8 @@
       </button>
     </header>
 
-    <!-- Card Terminale XAUUSD -->
     <main class="terminal-card rounded-2xl bg-[#0f1722] border border-[#1d2c3d] p-3.5 shadow-2xl">
 
-      <!-- Intestazione Asset -->
       <div class="flex items-baseline justify-between gap-2 mb-2.5">
         <div class="flex items-baseline gap-2 flex-wrap">
           <h1 class="text-[19px] font-bold tracking-tight text-white">XAUUSD</h1>
@@ -120,7 +117,6 @@
         </span>
       </div>
 
-      <!-- Barra Strumenti -->
       <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
         <div id="tfGroup" class="flex items-center gap-1 overflow-x-auto no-scrollbar">
           <button type="button" data-tf="M1" class="tf-btn px-2.5 py-1.5 rounded-lg text-[12.5px] font-semibold border transition">M1</button>
@@ -142,7 +138,6 @@
         </div>
       </div>
 
-      <!-- Nota Operativa Essenziale -->
       <div class="mb-2.5 rounded-xl bg-[#131d2b]/85 border border-[#1d2c3e] px-3 py-2 text-[11.5px] leading-relaxed text-[#a6bacf]">
         <div class="flex flex-wrap items-center gap-x-2 gap-y-0.5">
           <span>Zone su <strong class="text-white">Resistenza</strong> &amp; <strong class="text-white">Supporto</strong></span>
@@ -156,7 +151,6 @@
         </div>
       </div>
 
-      <!-- Stato sintetico ultimo ENTRY confermato -->
       <div class="flex items-center justify-between text-[11px] text-[#7f94aa] border-t border-[#182534] pt-2 pb-1.5">
         <span id="zoneDriverSummary">Resistenza &amp; Supporto</span>
         <span id="entryPill" class="mono px-2 py-0.5 rounded bg-[#152130] text-[#9eb2c7] border border-[#23354a]">
@@ -164,7 +158,6 @@
         </span>
       </div>
 
-      <!-- Area Grafico Interattiva -->
       <div id="canvasBox" class="canvas-box relative w-full h-[390px] md:h-[440px] rounded-xl overflow-hidden bg-[#101724] border border-[#182534] touch-none">
         <canvas id="chartCanvas" class="block w-full h-full"></canvas>
 
@@ -180,7 +173,6 @@
         </div>
       </div>
 
-      <!-- Barra Inferiore MT5 BID / ASK / spread in USD -->
       <div class="mt-2.5 pt-2 border-t border-[#182534] flex items-center justify-between gap-2 text-[12px] mono text-[#9db1c6]">
         <div class="truncate">
           MT5 BID <span id="bidVal" class="text-white font-semibold">3641.91</span>
@@ -194,7 +186,6 @@
       </div>
     </main>
 
-    <!-- Footer discreto -->
     <footer class="hide-when-expanded mt-2.5 px-1 flex items-center justify-between text-[11px] text-[#6d8298]">
       <span class="font-semibold tracking-wider uppercase">BYS GOLD · XAUUSD</span>
       <span id="footerStatus" class="mono">Chiusura candela attiva</span>
@@ -210,6 +201,8 @@
         M30: { minutes: 30, vol: 3.30, zoneHeight: 1.70, minRoomUsd: 10.5, tickMs: 1300, ticksPerClose: 11 },
         H1:  { minutes: 60, vol: 4.60, zoneHeight: 2.35, minRoomUsd: 15.0, tickMs: 1450, ticksPerClose: 12 }
       };
+
+      const isValidGoldPrice = (v) => Number.isFinite(v) && v > 100;
 
       const state = {
         tf: 'M1',
@@ -260,7 +253,7 @@
         const count = 48;
         const arr = [];
 
-        const anchor = Number.isFinite(state.lastExternalPrice)
+        const anchor = isValidGoldPrice(state.lastExternalPrice)
           ? state.lastExternalPrice
           : ({ M1: 3642.10, M5: 3644.40, M15: 3645.70, M30: 3645.50, H1: 3645.90 }[tf] || 3642.10);
 
@@ -276,15 +269,15 @@
 
           const wave = Math.sin(i * 1.55) * 0.44 + (Math.random() - 0.5) * 0.85;
           const open = price;
-          let close = i === count - 1 && Number.isFinite(state.lastExternalPrice)
+          let close = i === count - 1 && isValidGoldPrice(state.lastExternalPrice)
             ? state.lastExternalPrice
             : open + drift + wave * cfg.vol;
 
           const wickUp = (Math.abs(Math.cos(i * 1.18)) * 0.52 + Math.random() * 0.48) * cfg.vol;
           const wickDn = (Math.abs(Math.sin(i * 1.12)) * 0.52 + Math.random() * 0.48) * cfg.vol;
 
-          const high = Math.max(open, close, i === count - 1 && Number.isFinite(state.lastExternalPrice) ? state.lastExternalPrice : -Infinity) + wickUp;
-          const low = Math.min(open, close, i === count - 1 && Number.isFinite(state.lastExternalPrice) ? state.lastExternalPrice : Infinity) - wickDn;
+          const high = Math.max(open, close, i === count - 1 && isValidGoldPrice(state.lastExternalPrice) ? state.lastExternalPrice : -Infinity) + wickUp;
+          const low = Math.min(open, close, i === count - 1 && isValidGoldPrice(state.lastExternalPrice) ? state.lastExternalPrice : Infinity) - wickDn;
 
           arr.push({
             open: Number(open.toFixed(2)),
@@ -372,7 +365,7 @@
         }
       }
 
-      function checkCandleConfirmation(candle, prevCandle) {
+      function checkCandleConfirmation(candle) {
         const body = Math.abs(candle.close - candle.open);
         const fullRange = Math.max(candle.high - candle.low, 0.04);
         if (body < fullRange * 0.45) return null;
@@ -395,7 +388,7 @@
       function evaluateHistoryCloses() {
         const candles = state.candles;
         for (let i = 2; i < candles.length - 1; i++) {
-          const sig = checkCandleConfirmation(candles[i], candles[i - 1]);
+          const sig = checkCandleConfirmation(candles[i]);
           if (sig) {
             candles[i].signal = sig;
             state.confirmedEntry = {
@@ -445,13 +438,15 @@
           const liveCandle = candles[candles.length - 1];
 
           let nextPrice;
-          if (Number.isFinite(state.lastExternalPrice)) {
+          if (isValidGoldPrice(state.lastExternalPrice)) {
             const jitter = (Math.random() - 0.5) * 0.06;
             nextPrice = Number((state.lastExternalPrice + jitter).toFixed(2));
           } else {
             const delta = (Math.random() - 0.49) * cfg.vol * 0.28;
             nextPrice = Number(liveCandle.close + delta).toFixed(2);
           }
+
+          if (!isValidGoldPrice(nextPrice)) return;
 
           liveCandle.close = nextPrice;
           if (nextPrice > liveCandle.high) liveCandle.high = nextPrice;
@@ -461,8 +456,7 @@
 
           if (state.tickCount >= cfg.ticksPerClose) {
             state.tickCount = 0;
-            const prev = candles.length > 1 ? candles[candles.length - 2] : liveCandle;
-            const sig = checkCandleConfirmation(liveCandle, prev);
+            const sig = checkCandleConfirmation(liveCandle);
             if (sig) {
               liveCandle.signal = sig;
               state.confirmedEntry = {
@@ -507,13 +501,17 @@
         let minP = Infinity;
         let maxP = -Infinity;
         for (const c of visibleCandles) {
-          if (c.low < minP) minP = c.low;
-          if (c.high > maxP) maxP = c.high;
+          if (isValidGoldPrice(c.low) && c.low < minP) minP = c.low;
+          if (isValidGoldPrice(c.high) && c.high > maxP) maxP = c.high;
         }
         const last = visibleCandles[visibleCandles.length - 1];
-        if (last) {
+        if (last && isValidGoldPrice(last.close)) {
           minP = Math.min(minP, last.close);
           maxP = Math.max(maxP, last.close);
+        }
+
+        if (!Number.isFinite(minP) || !Number.isFinite(maxP)) {
+          return { minP: 3638, maxP: 3648 };
         }
 
         const span = Math.max(1.2, maxP - minP);
@@ -868,12 +866,15 @@
 
       window.addEventListener('bysSetChartPrice', (e) => {
         const nextPrice = Number(e.detail);
-        if (!Number.isFinite(nextPrice)) return;
+        if (!isValidGoldPrice(nextPrice)) return;
 
-        const firstTime = !Number.isFinite(state.lastExternalPrice);
+        const prevExternal = state.lastExternalPrice;
+        const firstTime = !isValidGoldPrice(prevExternal);
+        const bigJump = isValidGoldPrice(prevExternal) && Math.abs(nextPrice - prevExternal) > 15;
+
         state.lastExternalPrice = nextPrice;
 
-        if (firstTime && state.candles.length) {
+        if ((firstTime || bigJump) && state.candles.length) {
           buildSeries(state.tf);
           drawChart();
           return;
@@ -900,20 +901,28 @@
 
     window.aggiornaGraficoPrezzo = (nuovoPrezzo) => {
       const p = Number(nuovoPrezzo);
-      if (!Number.isFinite(p)) return;
+      if (!Number.isFinite(p) || p <= 100) return;
       window.dispatchEvent(new CustomEvent('bysSetChartPrice', { detail: p }));
     };
   </script>
 
   <script>
     const WORKER_URL = "https://green-paper-8d2c.mgyyvg8gw6.workers.dev";
+    let pollTimer = null;
+    let isFetching = false;
 
     async function aggiornaPrezzoXAU() {
+      if (isFetching || document.hidden) return;
+      isFetching = true;
+
       try {
         const res = await fetch(WORKER_URL, { cache: "no-store" });
         const data = await res.json();
-        const rawPrice = data && (typeof data.price === "number" ? data.price : Number(data.price));
-        if (!Number.isFinite(rawPrice)) return;
+        const candidate = data && (
+          data.price ?? data.close ?? data.last ?? data.rate
+        );
+        const rawPrice = Number(candidate);
+        if (!Number.isFinite(rawPrice) || rawPrice <= 100) return;
 
         const box = document.getElementById("xau-price");
         if (box) {
@@ -924,11 +933,27 @@
         }
       } catch (e) {
         console.error("Errore lettura prezzo:", e);
+      } finally {
+        isFetching = false;
       }
     }
 
-    aggiornaPrezzoXAU();
-    setInterval(aggiornaPrezzoXAU, 3000);
+    function startPolling() {
+      if (pollTimer) clearInterval(pollTimer);
+      aggiornaPrezzoXAU();
+      pollTimer = setInterval(aggiornaPrezzoXAU, 1000);
+    }
+
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) {
+        if (pollTimer) clearInterval(pollTimer);
+        pollTimer = null;
+      } else {
+        startPolling();
+      }
+    });
+
+    startPolling();
   </script>
 </body>
 </html>

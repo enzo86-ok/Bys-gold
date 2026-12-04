@@ -93,7 +93,8 @@
           <span class="px-2 py-0.5 rounded-md text-[11px] font-extrabold tracking-[0.14em] bg-[#e7b848]/15 text-[#e7b848] border border-[#e7b848]/35">
             GOLD
           </span>
-        </div><span id="xau-price">--</span>
+          <span id="xau-price" class="mono text-[15px] font-bold text-[#e7b848] ml-1">--</span>
+        </div>
         <div class="mt-1.5 flex items-center gap-1.5 text-[12px] text-[#9ab0c6]">
           <span class="w-2 h-2 rounded-full bg-emerald-400 pulse-dot shrink-0"></span>
           <span>Accesso personale · senza scadenza</span>
@@ -204,7 +205,6 @@
 
   <script>
     (() => {
-      // Parametri per timeframe
       const TF_CONFIG = {
         M1:  { minutes: 1,  vol: 0.72, zoneHeight: 0.44, minRoomUsd: 2.80, tickMs: 850,  ticksPerClose: 7 },
         M5:  { minutes: 5,  vol: 1.45, zoneHeight: 0.72, minRoomUsd: 4.50, tickMs: 1000, ticksPerClose: 9 },
@@ -216,20 +216,20 @@
       const state = {
         tf: 'M1',
         candles: [],
-        swings: [],        // { index, type: 'H' | 'L', label: 'HH'|'HL'|'LH'|'LL', price }
-        orderBlocks: [],   // { type: 'BULL_OB' | 'BEAR_OB', low, high, index, mitigated }
+        swings: [],
+        orderBlocks: [],
         structureLabel: 'HH/HL',
         zones: {
           resistance: null,
           pullback: null,
           support: null
         },
-        // Unico livello operativo mostrato sul grafico: solo ENTRY confermato alla chiusura candela
-        confirmedEntry: null, // { side: 'BUY' | 'SELL', price: number, time: string }
+        confirmedEntry: null,
         spread: 0.41,
         live: true,
         tickCount: 0,
         zoomPad: 0,
+        lastExternalPrice: null,
         cursor: {
           active: false,
           x: 0,
@@ -261,21 +261,16 @@
         return `${hh}:${mm}`;
       }
 
-      // Genera serie candele realistica per XAUUSD con swing, impulsi OB e pullback
       function buildSeries(tf) {
         const cfg = TF_CONFIG[tf];
         const count = 48;
         const arr = [];
 
-        const baseMap = {
-          M1: 3642.10,
-          M5: 3644.40,
-          M15: 3645.70,
-          M30: 3645.50,
-          H1: 3645.90
-        };
+        const anchor = Number.isFinite(state.lastExternalPrice)
+          ? state.lastExternalPrice
+          : ({ M1: 3642.10, M5: 3644.40, M15: 3645.70, M30: 3645.50, H1: 3645.90 }[tf] || 3642.10);
 
-        let price = (baseMap[tf] || 3642.10) - cfg.vol * 1.4;
+        let price = anchor - cfg.vol * 1.4;
 
         for (let i = 0; i < count; i++) {
           const prog = i / count;
@@ -287,14 +282,15 @@
 
           const wave = Math.sin(i * 1.55) * 0.44 + (Math.random() - 0.5) * 0.85;
           const open = price;
-          let close = open + drift + wave * cfg.vol;
-          close = Math.max(3626.00, Math.min(3664.00, close));
+          let close = i === count - 1 && Number.isFinite(state.lastExternalPrice)
+            ? state.lastExternalPrice
+            : open + drift + wave * cfg.vol;
 
           const wickUp = (Math.abs(Math.cos(i * 1.18)) * 0.52 + Math.random() * 0.48) * cfg.vol;
           const wickDn = (Math.abs(Math.sin(i * 1.12)) * 0.52 + Math.random() * 0.48) * cfg.vol;
 
-          const high = Math.max(open, close) + wickUp;
-          const low = Math.min(open, close) - wickDn;
+          const high = Math.max(open, close, i === count - 1 && Number.isFinite(state.lastExternalPrice) ? state.lastExternalPrice : -Infinity) + wickUp;
+          const low = Math.min(open, close, i === count - 1 && Number.isFinite(state.lastExternalPrice) ? state.lastExternalPrice : Infinity) - wickDn;
 
           arr.push({
             open: Number(open.toFixed(2)),
@@ -315,7 +311,6 @@
         updateBottomBar();
       }
 
-      // 1) Rileva Swing High / Swing Low e struttura HH / HL / LH / LL
       function detectSwingsAndStructure(candles) {
         const swings = [];
         const look = 2;
@@ -351,7 +346,6 @@
         return { swings, structText };
       }
 
-      // 2) Rileva Order Block (OB rialzisti e ribassisti: ultima candela opposta prima dell'impulso/rottura)
       function detectOrderBlocks(candles, cfg) {
         const obs = [];
         const impulseMin = cfg.vol * 0.95;
@@ -361,7 +355,6 @@
           const c1 = candles[i + 1];
           const c2 = candles[i + 2];
 
-          // Bullish OB: candela ribassista seguita da impulso rialzista deciso con rottura del massimo precedente
           const isBearPrev = prev.close < prev.open;
           const bullImpulse = (c1.close > c1.open && (c1.close - prev.open) >= impulseMin) ||
                               (c2.close > c2.open && (c2.close - prev.open) >= impulseMin * 1.1);
@@ -378,7 +371,6 @@
             });
           }
 
-          // Bearish OB: candela rialzista seguita da impulso ribassista deciso con rottura del minimo precedente
           const isBullPrev = prev.close > prev.open;
           const bearImpulse = (c1.close < c1.open && (prev.open - c1.close) >= impulseMin) ||
                               (c2.close < c2.open && (prev.open - c2.close) >= impulseMin * 1.1);
@@ -399,7 +391,6 @@
         return obs;
       }
 
-      // 3) Combina Swing HH/HL/LH/LL, Order Block e Pullback per costruire le 3 fasce dinamiche
       function analyzeMarketStructureAndZones() {
         const tf = state.tf;
         const cfg = TF_CONFIG[tf];
@@ -421,7 +412,6 @@
 
         const half = cfg.zoneHeight / 2;
 
-        // Resistenza (SELL? RESISTENZA): priorità a Bearish OB o Swing High / LH sopra il prezzo
         const aboveBearOB = [...bearOBs].reverse().find(ob => ob.low > currentPrice + cfg.zoneHeight * 0.6);
         const aboveSwingH = [...swingHighs].reverse().find(h => h > currentPrice + cfg.zoneHeight * 0.8);
         const resAnchor = aboveBearOB
@@ -432,7 +422,6 @@
         const resHigh = Number((resAnchor + half).toFixed(2));
         const resSource = aboveBearOB ? 'BEAR OB + LH/HH' : 'SWING HH/LH';
 
-        // Supporto (BUY? SUPPORTO): priorità a Bullish OB o Swing Low / HL sotto il prezzo
         const belowBullOB = [...bullOBs].reverse().find(ob => ob.high < currentPrice - cfg.zoneHeight * 0.25);
         const belowSwingL = [...swingLows].reverse().find(l => l < currentPrice - cfg.zoneHeight * 0.25);
         const supAnchor = belowBullOB
@@ -443,7 +432,6 @@
         const supHigh = Number((supAnchor + half).toFixed(2));
         const supSource = belowBullOB ? 'BULL OB + HL/LL' : 'SWING HL/LL';
 
-        // Pullback / ritest di livello o rottura (BUY?/SELL? PULLBACK)
         const midBand = (resLow + supHigh) / 2;
         const isBearBias = currentPrice <= midBand;
         const pbCenter = isBearBias
@@ -484,7 +472,6 @@
         zoneDriverSummary.textContent = `${resSource} · ${supSource} · Pullback`;
       }
 
-      // Stato zona: "CONTATTO · non confermato" se il prezzo tocca la zona, altrimenti "A X.XX USD"
       function getZoneStatus(zone, price) {
         if (!zone) return { touching: false, label: '' };
         if (price >= zone.low && price <= zone.high) {
@@ -494,7 +481,6 @@
         return { touching: false, label: `A ${dist.toFixed(2)} USD` };
       }
 
-      // Verifica spazio minimo davanti al prezzo per ingressi simmetrici BUY / SELL
       function hasClearRoom(direction, price) {
         const cfg = TF_CONFIG[state.tf];
         const { resistance, pullback, support } = state.zones;
@@ -518,7 +504,6 @@
         }
       }
 
-      // Conferma simmetrica esclusivamente alla chiusura della candela in zona o su struttura/pullback
       function checkCandleConfirmation(candle, prevCandle, idx) {
         const body = Math.abs(candle.close - candle.open);
         const fullRange = Math.max(candle.high - candle.low, 0.04);
@@ -530,7 +515,6 @@
         const recentTop = Math.max(...lookSlice.map(c => c.high));
         const recentBot = Math.min(...lookSlice.map(c => c.low));
 
-        // SELL simmetrico: contatto/rifiuto Resistenza (OB/Swing) o Pullback SELL o rottura swing ribassista
         const touchResistance = resistance && candle.high >= resistance.low - 0.14 && candle.close < resistance.low;
         const touchSellPullback = pullback && pullback.side === 'SELL' && candle.high >= pullback.low - 0.12 && candle.close < pullback.low;
         const bearSwingBreak = candle.high >= recentTop - 0.35 && candle.close < prevCandle.low;
@@ -541,7 +525,6 @@
           }
         }
 
-        // BUY simmetrico: contatto/reazione Supporto (OB/Swing) o Pullback BUY o recupero swing rialzista
         const touchSupport = support && candle.low <= support.high + 0.14 && candle.close > support.high;
         const touchBuyPullback = pullback && pullback.side === 'BUY' && candle.low <= pullback.high + 0.12 && candle.close > pullback.high;
         const bullSwingReclaim = candle.low <= recentBot + 0.35 && candle.close > prevCandle.high;
@@ -594,7 +577,6 @@
         }
       }
 
-      // Motore tick live e chiusura candela
       let simInterval = null;
       function startLoop() {
         if (simInterval) clearInterval(simInterval);
@@ -607,8 +589,15 @@
 
           state.tickCount++;
           const liveCandle = candles[candles.length - 1];
-          const delta = (Math.random() - 0.49) * cfg.vol * 0.28;
-          const nextPrice = Number(Math.max(3626.00, Math.min(3664.00, liveCandle.close + delta)).toFixed(2));
+
+          let nextPrice;
+          if (Number.isFinite(state.lastExternalPrice)) {
+            const jitter = (Math.random() - 0.5) * 0.08;
+            nextPrice = Number((state.lastExternalPrice + jitter).toFixed(2));
+          } else {
+            const delta = (Math.random() - 0.49) * cfg.vol * 0.28;
+            nextPrice = Number(liveCandle.close + delta).toFixed(2);
+          }
 
           liveCandle.close = nextPrice;
           if (nextPrice > liveCandle.high) liveCandle.high = nextPrice;
@@ -616,7 +605,6 @@
 
           state.spread = Number((0.40 + (Math.random() * 0.03 - 0.01)).toFixed(2));
 
-          // Conferma esclusivamente alla chiusura della candela
           if (state.tickCount >= cfg.ticksPerClose) {
             state.tickCount = 0;
             const prev = candles.length > 1 ? candles[candles.length - 2] : liveCandle;
@@ -652,7 +640,6 @@
         }, cfg.tickMs);
       }
 
-      // Ridimensionamento responsive del canvas
       function resizeCanvas() {
         const dpr = window.devicePixelRatio || 1;
         const rect = canvasBox.getBoundingClientRect();
@@ -669,9 +656,11 @@
           if (c.low < minP) minP = c.low;
           if (c.high > maxP) maxP = c.high;
         }
-        const { resistance, support } = state.zones;
-        if (resistance) maxP = Math.max(maxP, resistance.high);
-        if (support) minP = Math.min(minP, support.low);
+        const last = visibleCandles[visibleCandles.length - 1];
+        if (last) {
+          minP = Math.min(minP, last.close);
+          maxP = Math.max(maxP, last.close);
+        }
 
         const span = Math.max(1.2, maxP - minP);
         const pad = span * 0.14 + state.zoomPad;
@@ -682,7 +671,7 @@
         const rect = canvasBox.getBoundingClientRect();
         const W = rect.width;
         const H = rect.height;
-        if (W <= 0 || H <= 0) return;
+        if (W <= 0 || H <= 0 || !state.candles.length) return;
 
         ctx.clearRect(0, 0, W, H);
         ctx.fillStyle = '#101724';
@@ -705,7 +694,6 @@
         const priceToY = (p) => padT + ((maxP - p) / (maxP - minP)) * plotH;
         const yToPrice = (y) => maxP - ((y - padT) / plotH) * (maxP - minP);
 
-        // Asse prezzi a destra e griglia
         const gridSteps = 5;
         ctx.font = '500 10.5px "JetBrains Mono", monospace';
         ctx.textAlign = 'left';
@@ -727,24 +715,24 @@
           ctx.fillText(fmt2(lvl), padL + plotW + 6, y);
         }
 
-        // Fasce dinamiche: SELL? RESISTENZA, PULLBACK, BUY? SUPPORTO
         const { resistance, pullback, support } = state.zones;
         const bandLeft = padL + plotW * 0.35;
         const bandRight = padL + plotW * 0.67;
 
         renderZoneBand(resistance, '#ef4444', 'rgba(239, 68, 68, 0.11)', bandLeft, bandRight, priceToY, currentPrice);
-        renderZoneBand(
-          pullback,
-          pullback.side === 'SELL' ? '#ef4444' : '#16b981',
-          pullback.side === 'SELL' ? 'rgba(239, 68, 68, 0.09)' : 'rgba(22, 185, 129, 0.09)',
-          bandLeft + 10,
-          bandRight,
-          priceToY,
-          currentPrice
-        );
+        if (pullback) {
+          renderZoneBand(
+            pullback,
+            pullback.side === 'SELL' ? '#ef4444' : '#16b981',
+            pullback.side === 'SELL' ? 'rgba(239, 68, 68, 0.09)' : 'rgba(22, 185, 129, 0.09)',
+            bandLeft + 10,
+            bandRight,
+            priceToY,
+            currentPrice
+          );
+        }
         renderZoneBand(support, '#16b981', 'rgba(22, 185, 129, 0.11)', padL + plotW * 0.23, bandRight, priceToY, currentPrice);
 
-        // Candele + etichette Swing HH/HL/LH/LL + frecce BUY/SELL
         const candlesAreaW = plotW * 0.64;
         const stepW = candlesAreaW / visibleCount;
         const bodyW = Math.max(3, Math.min(8, stepW * 0.62));
@@ -770,7 +758,6 @@
           ctx.fillStyle = color;
           ctx.fillRect(cx - bodyW / 2, Math.min(yOpen, yClose), bodyW, Math.max(1.8, Math.abs(yClose - yOpen)));
 
-          // Etichetta Swing HH / HL / LH / LL
           const sw = state.swings.find(s => s.index === absIdx);
           if (sw) {
             ctx.font = '700 8px "JetBrains Mono", monospace';
@@ -792,7 +779,6 @@
           }
         });
 
-        // Solo indicazione del livello ENTRY confermato (nessuna linea o etichetta SL/TP)
         if (state.confirmedEntry) {
           const entryY = priceToY(state.confirmedEntry.price);
           if (entryY >= padT && entryY <= padT + plotH) {
@@ -830,7 +816,6 @@
           }
         }
 
-        // Linea prezzo live + badge blu su asse destro
         const liveY = priceToY(currentPrice);
         ctx.save();
         ctx.setLineDash([3, 3]);
@@ -854,14 +839,7 @@
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.fillText(fmt2(currentPrice), badgeX + badgeW / 2, liveY + 0.5);
-        window.addEventListener("bysSetChartPrice", (e) => {
-  const nextPrice = Number(e.detail);
-  if (!Number.isFinite(nextPrice)) return;
-  currentPrice = nextPrice;
-  if (typeof drawChart === "function") drawChart();
-});
 
-        // Orari in basso
         ctx.fillStyle = '#7e93a8';
         ctx.font = '500 10.5px "JetBrains Mono", monospace';
         ctx.textAlign = 'left';
@@ -869,7 +847,6 @@
         ctx.textAlign = 'right';
         ctx.fillText(lastCandle.time, padL + plotW - 4, H - 9);
 
-        // Crosshair al tocco / hover
         if (state.cursor.active) {
           const cx = Math.max(padL, Math.min(padL + plotW, state.cursor.x));
           const cy = Math.max(padT, Math.min(padT + plotH, state.cursor.y));
@@ -918,7 +895,6 @@
         ctx.stroke();
         ctx.restore();
 
-        // Freccetta indicatore fascia
         ctx.strokeStyle = strokeCol;
         ctx.lineWidth = 1.2;
         ctx.beginPath();
@@ -972,7 +948,6 @@
         c.closePath();
       }
 
-      // Lettura prezzo preciso al tocco / hover
       function handlePointer(clientX, clientY) {
         const rect = canvasBox.getBoundingClientRect();
         const x = clientX - rect.left;
@@ -1023,7 +998,6 @@
         if (state.cursor.active) hidePointer();
       });
 
-      // Selezione Timeframe
       function setTimeframe(tf) {
         state.tf = tf;
         state.zoomPad = 0;
@@ -1072,43 +1046,70 @@
         else if (simInterval) clearInterval(simInterval);
       });
 
+      // Listener registrato una sola volta fuori da drawChart()
+      window.addEventListener('bysSetChartPrice', (e) => {
+        const nextPrice = Number(e.detail);
+        if (!Number.isFinite(nextPrice)) return;
+
+        const firstTime = !Number.isFinite(state.lastExternalPrice);
+        state.lastExternalPrice = nextPrice;
+
+        if (firstTime && state.candles.length) {
+          buildSeries(state.tf);
+          drawChart();
+          return;
+        }
+
+        const liveCandle = state.candles[state.candles.length - 1];
+        if (liveCandle) {
+          liveCandle.close = Number(nextPrice.toFixed(2));
+          if (liveCandle.close > liveCandle.high) liveCandle.high = liveCandle.close;
+          if (liveCandle.close < liveCandle.low) liveCandle.low = liveCandle.close;
+        }
+
+        analyzeMarketStructureAndZones();
+        updateBottomBar();
+        drawChart();
+      });
+
       window.addEventListener('resize', resizeCanvas);
       window.addEventListener('load', () => {
         setTimeframe('M1');
         resizeCanvas();
       });
     })();
+
     window.aggiornaGraficoPrezzo = (nuovoPrezzo) => {
-  const p = Number(nuovoPrezzo);
-  if (!Number.isFinite(p)) return;
-  window.dispatchEvent(new CustomEvent("bysSetChartPrice", { detail: p }));
-};
+      const p = Number(nuovoPrezzo);
+      if (!Number.isFinite(p)) return;
+      window.dispatchEvent(new CustomEvent('bysSetChartPrice', { detail: p }));
+    };
   </script>
+
   <script>
-const WORKER_URL = "https://green-paper-8d2c.mgyyvg8gw6.workers.dev";
+    const WORKER_URL = "https://green-paper-8d2c.mgyyvg8gw6.workers.dev";
 
-async function aggiornaPrezzoXAU() {
-  try {
-    const res = await fetch(WORKER_URL, { cache: "no-store" });
-    const data = await res.json();
-    if (!data || typeof data.price !== "number" || Number.isNaN(data.price)) return;
+    async function aggiornaPrezzoXAU() {
+      try {
+        const res = await fetch(WORKER_URL, { cache: "no-store" });
+        const data = await res.json();
+        const rawPrice = data && (typeof data.price === "number" ? data.price : Number(data.price));
+        if (!Number.isFinite(rawPrice)) return;
 
-    const prezzoFormattato = data.price.toFixed(2);
-    const box = document.getElementById("xau-price");
-    if (box) {
-      box.textContent = prezzoFormattato;
-      if (typeof window.aggiornaGraficoPrezzo === "function") {
-  window.aggiornaGraficoPrezzo(data.price);
-}
+        const box = document.getElementById("xau-price");
+        if (box) {
+          box.textContent = rawPrice.toFixed(2);
+        }
+        if (typeof window.aggiornaGraficoPrezzo === "function") {
+          window.aggiornaGraficoPrezzo(rawPrice);
+        }
+      } catch (e) {
+        console.error("Errore lettura prezzo:", e);
+      }
     }
-  } catch (e) {
-    console.error("Errore lettura prezzo:", e);
-  }
-}
 
-aggiornaPrezzoXAU();
-setInterval(aggiornaPrezzoXAU, 15000);
-</script>
-
+    aggiornaPrezzoXAU();
+    setInterval(aggiornaPrezzoXAU, 3000);
+  </script>
 </body>
 </html>

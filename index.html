@@ -1072,6 +1072,12 @@
         resizeCanvas();
       });
     })();
+    window.aggiornaGraficoPrezzo = (nuovoPrezzo) => {
+  const p = Number(nuovoPrezzo);
+  if (!Number.isFinite(p)) return;
+  if (typeof currentPrice !== "undefined") currentPrice = p;
+  if (typeof drawChart === "function") drawChart();
+};
   </script>
   <script>
 const WORKER_URL = "https://green-paper-8d2c.mgyyvg8gw6.workers.dev";
@@ -1086,6 +1092,9 @@ async function aggiornaPrezzoXAU() {
     const box = document.getElementById("xau-price");
     if (box) {
       box.textContent = prezzoFormattato;
+      if (typeof window.aggiornaGraficoPrezzo === "function") {
+  window.aggiornaGraficoPrezzo(data.price);
+}
     }
   } catch (e) {
     console.error("Errore lettura prezzo:", e);

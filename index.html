@@ -1081,8 +1081,7 @@
     window.aggiornaGraficoPrezzo = (nuovoPrezzo) => {
   const p = Number(nuovoPrezzo);
   if (!Number.isFinite(p)) return;
-  if (typeof currentPrice !== "undefined") currentPrice = p;
-  if (typeof drawChart === "function") drawChart();
+  window.dispatchEvent(new CustomEvent("bysSetChartPrice", { detail: p }));
 };
   </script>
   <script>

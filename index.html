@@ -854,6 +854,12 @@
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.fillText(fmt2(currentPrice), badgeX + badgeW / 2, liveY + 0.5);
+        window.addEventListener("bysSetChartPrice", (e) => {
+  const nextPrice = Number(e.detail);
+  if (!Number.isFinite(nextPrice)) return;
+  currentPrice = nextPrice;
+  if (typeof drawChart === "function") drawChart();
+});
 
         // Orari in basso
         ctx.fillStyle = '#7e93a8';
